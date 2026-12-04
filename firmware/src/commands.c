@@ -403,7 +403,7 @@ static void handle_trigger(int argc, char *argv[])
         return;
     }
 
-    for (int i = 0; i < hebtn_keynum(); i++) {
+    for (int i = 0; (i < hebtn_keynum()) && (i < count_of(diva_cfg->hall.trig_on)); i++) {
         if (all_key || (i == key)) {
             diva_cfg->hall.trig_on[i] = on;
             diva_cfg->hall.trig_off[i] = off;

@@ -114,6 +114,32 @@ static inline void pio_send_rgb(uint32_t rgb)
     pio_sm_put_blocking(pio0, 0, rgb << 8u);
 }
 
+#ifdef BOARD_DIVA_PRO
+/*
+ * DIVA Pro: separate chains (slider on SM0, buttons on SM1), no start LED.
+ * No current limiting: the LEDs have their own power supply.
+ */
+static void drive_led()
+{
+    static uint64_t last = 0;
+    uint64_t now = time_us_64();
+    if (now - last < 4000) { // no faster than 250Hz
+        return;
+    }
+    last = now;
+
+    bool use_hid = (hid_timeout > 0) && (now < hid_timeout);
+
+    for (int i = 0; i < RGB_BUTTON_NUM; i++) {
+        uint32_t c = use_hid ? hid_button_buf[i] : button_buf[i];
+        pio_sm_put_blocking(pio0, 1, c << 8u);
+    }
+    for (int i = 0; i < 32; i++) {
+        uint32_t c = use_hid ? hid_slider_buf[i] : slider_buf[i];
+        pio_sm_put_blocking(pio0, 0, c << 8u);
+    }
+}
+#else
 static void drive_led()
 {
     static uint64_t last = 0;
@@ -144,6 +170,7 @@ static void drive_led()
         }
     }
 }
+#endif
 
 static inline uint32_t apply_level(uint32_t color, uint8_t level)
 {
@@ -160,7 +187,7 @@ static inline uint32_t apply_level(uint32_t color, uint8_t level)
 
 void rgb_button_color(unsigned index, uint32_t color)
 {
-    if (index < count_of(button_rgb_map)) {
+    if ((index < count_of(button_rgb_map)) && (button_rgb_map[index] >= 0)) {
         button_buf[button_rgb_map[index]] = apply_level(color, diva_cfg->light.level.button);
     }
 }
@@ -222,8 +249,15 @@ void rgb_init()
 {
     uint pio0_offset = pio_add_program(pio0, &ws2812_program);
 
+#ifdef BOARD_DIVA_PRO
+    gpio_set_drive_strength(RGB_SLIDER_PIN, GPIO_DRIVE_STRENGTH_4MA);
+    gpio_set_drive_strength(RGB_BUTTON_PIN, GPIO_DRIVE_STRENGTH_4MA);
+    ws2812_program_init(pio0, 0, pio0_offset, RGB_SLIDER_PIN, 800000, false);
+    ws2812_program_init(pio0, 1, pio0_offset, RGB_BUTTON_PIN, 800000, false);
+#else
     gpio_set_drive_strength(RGB_PIN, GPIO_DRIVE_STRENGTH_2MA);
     ws2812_program_init(pio0, 0, pio0_offset, RGB_PIN, 800000, false);
+#endif
 }
 
 void rgb_set_half_mode(bool half)

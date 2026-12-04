@@ -37,6 +37,9 @@
 #include "lzfx.h"
 #include "ps4key.h"
 #include "gesture.h"
+#ifdef BOARD_DIVA_PRO
+#include "zios.h"
+#endif
 
 #define LOG_SAVE_DELAY_SEC 600
 
@@ -85,6 +88,29 @@ static void run_lights()
         uint32_t shifted_color = ((now >> 17) % 3) ? 0x7f7f00 : 0x1f1f00;
         uint32_t off_color = hid_shift_activated() ? shifted_color : 0x505050;
         uint32_t color = pressed ? button_colors[i].color : off_color;
+#ifdef BOARD_DIVA_PRO
+        /* IR analog keys: fade from the idle colour toward the pressed colour
+         * as the key travels toward its trigger point, with an ease-out curve
+         * so the change is visible from the first millimetre; full colour
+         * exactly when the press registers. */
+        if (diva_cfg->zios.button_fade && (i < 4) && hebtn_present(i) && !pressed) {
+            uint32_t travel = hebtn_travel_byte(i);
+            uint32_t trig = hebtn_trigger_byte(i);
+            uint32_t p = trig ? travel * 255 / trig : 255; /* 0..255 progress to trigger */
+            if (p > 255) {
+                p = 255;
+            }
+            uint32_t inv = 255 - p;
+            uint32_t t = 255 - inv * inv / 255; /* ease-out: 1 - (1 - p)^2 */
+            uint32_t on = button_colors[i].color;
+            color = 0;
+            for (int sh = 0; sh <= 16; sh += 8) {
+                uint32_t a = (off_color >> sh) & 0xff;
+                uint32_t b = (on >> sh) & 0xff;
+                color |= ((a + ((int)b - (int)a) * (int)t / 255) & 0xff) << sh;
+            }
+        }
+#endif
         rgb_button_color(button_colors[i].led, color);
     }
 
@@ -101,8 +127,57 @@ static void run_lights()
         rainbow_level += (rainbow_level < 168) ? 2 : 1;
     }
 
+#ifdef BOARD_DIVA_PRO
+    /* The glow only runs while the slider is being touched; it fades in fast
+     * (~40 ms) and out a little slower (~150 ms) so sliding stays smooth and
+     * idle pads never shimmer from sensor noise. Runs once per ms. */
+    static int glow_gate = 0;
+    if (touch_bits) {
+        glow_gate = (glow_gate + 7 > 255) ? 255 : glow_gate + 7;
+    } else if (glow_gate > 0) {
+        glow_gate = (glow_gate - 2 < 0) ? 0 : glow_gate - 2;
+    }
+#endif
+
     for (int i = 0; i < zone_num; i++) {
         uint32_t color = rgb32_from_hsv(i * 256 / zone_num + phase, 255, rainbow_level / 2);
+#ifdef BOARD_DIVA_PRO
+        /* Analog glow: blend the dim rainbow toward white with the pad's live
+         * reading (ease-out, so light touches already show clearly). */
+        /* Per-pad smoothing, run every 1 ms. Rises follow quickly, falls ease
+         * out more slowly; smoothing level n gives a fall time constant of
+         * n * 12 ms and a rise of a third of that. Tiny levels (sensor noise
+         * around a resting pad) count as zero. */
+        static int32_t smooth[32]; /* glow level x256 */
+        int32_t target = zios_slider_glow(i);
+        if (target < 10) {
+            target = 0;
+        }
+        target <<= 8;
+        int n = diva_cfg->zios.glow_smooth;
+        if (n == 0) {
+            smooth[i] = target;
+        } else {
+            int32_t tau = (target > smooth[i]) ? (n * 4) : (n * 12);
+            smooth[i] += (target - smooth[i]) / tau;
+        }
+        if (diva_cfg->zios.slider_glow && (touch_bits & (1u << i))) {
+            /* past the touch threshold: the pad registers, so it's solid white */
+            rgb_slider_color(i, 0xffffff);
+            continue;
+        }
+        if (diva_cfg->zios.slider_glow && (glow_gate > 0)) {
+            uint32_t inv = 255 - (uint32_t)(smooth[i] >> 8);
+            uint32_t t = (255 - inv * inv / 255) * glow_gate / 255;
+            uint32_t mixed = 0;
+            for (int sh = 0; sh <= 16; sh += 8) {
+                uint32_t a = (color >> sh) & 0xff;
+                mixed |= ((a + (255 - a) * t / 255) & 0xff) << sh;
+            }
+            rgb_slider_color(i, mixed);
+            continue;
+        }
+#endif
         rgb_slider_color(i, touch_bits & (1 << i) ? 0xffffff: color);
     }
 }
@@ -181,8 +256,12 @@ void tud_resume_cb(void)
 static void update_check()
 {
     button_update();
+#ifdef BOARD_DIVA_PRO
+    if (button_update_combo()) {
+#else
     uint16_t buttons = button_read();
     if (((buttons >> 4) & 0x03) == 0x03) {
+#endif
         sleep_ms(100);
         reset_usb_boot(0, 2);
         return;
@@ -244,10 +323,18 @@ void init()
 
     ps4key_init();
 
+#ifdef BOARD_DIVA_PRO
+    cli_init("diva_pro>", "\n   << Diva Pico firmware on a ZhouSensor DIVA Pro >>\n"
+                          " based on https://github.com/whowechina/diva_pico\n\n");
+#else
     cli_init("diva_pico>", "\n   << Diva Pico Controller >>\n"
                             " https://github.com/whowechina\n\n");
-    
+#endif
+
     commands_init();
+#ifdef BOARD_DIVA_PRO
+    zios_cli_init();
+#endif
 }
 
 int main(void)

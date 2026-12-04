@@ -36,6 +36,16 @@ typedef struct __attribute__((packed)) {
         uint8_t trig_on[4];
         uint8_t trig_off[4];
     } hall;
+    struct {
+        uint8_t slider_reverse; /* DIVA Pro: flip pad order */
+        uint8_t settle_ms;      /* DIVA Pro: slider BB -> read-out delay (stock 12) */
+        uint8_t ir_analog;      /* DIVA Pro: 1 = face buttons from IR analog values */
+        uint8_t version;        /* DIVA Pro settings migration marker */
+        uint8_t slider_glow;    /* DIVA Pro: 1 = slider LEDs brighten with pad reading */
+        uint8_t glow_full;      /* DIVA Pro: reading for full glow, 0 = auto per pad */
+        uint8_t glow_smooth;    /* DIVA Pro: glow smoothing 0 (off) .. 9 (heaviest) */
+        uint8_t button_fade;    /* DIVA Pro: 1 = face-button LEDs fade with IR press depth */
+    } zios;
 } diva_cfg_t;
 
 typedef struct {

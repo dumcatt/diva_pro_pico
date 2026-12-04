@@ -14,6 +14,7 @@
 #include "rgb.h"
 #include "lzfx.h"
 #include "slider.h"
+#include "button.h"
 
 struct __attribute__((packed)) {
     uint16_t buttons; // 16 buttons; see JoystickButtons_t for bit mapping
@@ -153,6 +154,16 @@ static void map_buttons(void)
             mapped_buttons |= (1 << target);
         }
     }
+
+#ifdef BOARD_DIVA_PRO
+    /* The DIVA Pro has real D-pad, L/R/ZL/ZR, -/+, Home, Capture and stick
+     * clicks: pass them through directly (same bits in HORI and PS4 layouts). */
+    uint8_t hat;
+    mapped_buttons |= button_direct(&hat);
+    if (((mapped_hat & 0x0f) == 8) && (hat != 8)) {
+        mapped_hat = hat;
+    }
+#endif
 }
 
 static void map_touch()
