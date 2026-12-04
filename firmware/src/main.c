@@ -222,7 +222,19 @@ static void core0_loop()
         slider_update();
         hebtn_update();
 
+#ifdef BOARD_DIVA_PRO
+        /* Slide detection runs every frame in every mode: the Brook PS4 board
+         * gets slides as button presses through the IO board (see zios.c) */
+        uint32_t touch = touch_mask_raw();
+        uint8_t ga, gb;
+        gesture_process(touch, &ga, &gb);
+        int da, db;
+        gesture_last_dirs(&da, &db);
+        zios_set_slide(da, db);
+        hid_update(unified_button_read(), touch);
+#else
         hid_update(unified_button_read(), touch_mask_raw());
+#endif
 
         light_update();
    

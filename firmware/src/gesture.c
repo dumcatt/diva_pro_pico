@@ -39,6 +39,8 @@
 #define AXIS_OFFSET 100 // Signed offset from center when steering left/right.
 
 static uint16_t total_zone_num = 32;
+static int last_dir_a = 0; // latest gesture_process() result, -1/0/+1
+static int last_dir_b = 0;
 
 // A region is a contiguous (or gap-bridged) set of active electrodes in one frame.
 // Q4 units are used for more precise center position and distance calculation.
@@ -472,8 +474,23 @@ void gesture_process(uint32_t mask, uint8_t *axis_a, uint8_t *axis_b)
     choose_dirs(&l, &r);
     hold_axis(l, r, &l, &r);
 
+    last_dir_a = l;
+    last_dir_b = r;
+
     *axis_a = axis_from_dir(l);
     *axis_b = axis_from_dir(r);
 
     debug_print();
+}
+
+void gesture_last_dirs(int *dir_a, int *dir_b)
+{
+    *dir_a = last_dir_a;
+    *dir_b = last_dir_b;
+}
+
+void gesture_last_axes(uint8_t *axis_a, uint8_t *axis_b)
+{
+    *axis_a = axis_from_dir(last_dir_a);
+    *axis_b = axis_from_dir(last_dir_b);
 }

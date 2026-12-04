@@ -22,6 +22,7 @@
 
 #include "pico/stdlib.h"
 #include "hardware/gpio.h"
+#include "tusb.h"
 
 #include "board_defs.h"
 #include "config.h"
@@ -226,6 +227,68 @@ static void iob_monitor_analog()
     printf("\n");
 }
 
+/* Slides for the Brook PS4 board.
+ *
+ * The Brook sits on the IO board, and the IO board presses buttons on it for
+ * the main board: some poll output bits make the IO board hold a button, on
+ * the Brook and in its own reply alike (o1 bit 1 -> R3 and o1 bit 2 -> Up were
+ * seen on hardware). Stock (0x080058B8) turns slides into these bits:
+ *   sliding left:  1 finger -> o0 bit 4, 2 fingers -> o0 bits 4 + 5
+ *   sliding right: 1 finger -> o0 bit 7, 2 fingers -> o0 bit 7 + o1 bit 0
+ * (stock gives a lone finger the first bit of its pair; slide directions come
+ * from its 5-finger tracker at 0x080047D4, here from diva_pico's gesture.c).
+ *
+ * The echoed presses would also reach the Pico's own USB report, so "auto"
+ * only forwards while the Pico isn't connected to a USB host, which is the
+ * case when the console is on the Brook. */
+static int slide_dir[2];
+
+void zios_set_slide(int dir_a, int dir_b)
+{
+    slide_dir[0] = dir_a;
+    slide_dir[1] = dir_b;
+}
+
+static bool brook_forwarding()
+{
+    if (!diva_cfg) {
+        return false;
+    }
+    switch (diva_cfg->zios.brook_slide) {
+        case 1: return true;
+        case 2: return !tud_mounted();
+        default: return false;
+    }
+}
+
+static void brook_slide_outputs(uint8_t *out)
+{
+    if (!brook_forwarding()) {
+        return;
+    }
+    int left = 0, right = 0;
+    for (int i = 0; i < 2; i++) {
+        int d = diva_cfg->zios.slide_swap ? -slide_dir[i] : slide_dir[i];
+        if (d < 0) {
+            left++;
+        } else if (d > 0) {
+            right++;
+        }
+    }
+    if (left >= 1) {
+        out[0] |= 0x10;
+    }
+    if (left >= 2) {
+        out[0] |= 0x20;
+    }
+    if (right >= 1) {
+        out[0] |= 0x80;
+    }
+    if (right >= 2) {
+        out[1] |= 0x01;
+    }
+}
+
 static void iob_update()
 {
     int c;
@@ -261,6 +324,7 @@ static void iob_update()
     iob.outputs[0] = 0;
     iob.outputs[1] = (iob.analog_mode && iob.analog_lamp) ? 0x02 : 0x00;
     iob.outputs[2] = 0;
+    brook_slide_outputs(iob.outputs);
 
     switch (iob.state) {
         case IOB_INFO:
@@ -663,7 +727,10 @@ static void handle_zios(int argc, char *argv[])
                         "       zios glow <on|off|auto|4..255>  slider LEDs brighten with pad reading;\n"
                         "                               a number fixes the reading for full brightness\n"
                         "       zios smooth <0..9>      glow smoothing against flicker (0 = off)\n"
-                        "       zios fade <on|off>      face-button LEDs fade with press depth\n";
+                        "       zios fade <on|off>      face-button LEDs fade with press depth\n"
+                        "       zios brook <auto|on|off>  send slides to the Brook PS4 board as presses\n"
+                        "                               (auto = only while the Pico has no USB host)\n"
+                        "       zios brook swap <on|off>  swap left/right slides for the Brook\n";
     if (argc == 2 && strcmp(argv[0], "monitor") == 0) {
         iob.monitor = (strcmp(argv[1], "on") == 0);
         printf("monitor %s\n", iob.monitor ? "on" : "off");
@@ -683,6 +750,27 @@ static void handle_zios(int argc, char *argv[])
             return;
         }
         diva_cfg->zios.button_fade = (strcmp(argv[1], "on") == 0);
+        config_changed();
+    } else if (argc == 2 && strcmp(argv[0], "brook") == 0) {
+        static const char *modes[] = { "off", "on", "auto" };
+        int m = -1;
+        for (int i = 0; i < 3; i++) {
+            if (strcmp(argv[1], modes[i]) == 0) {
+                m = i;
+            }
+        }
+        if (m < 0) {
+            printf("%s", usage);
+            return;
+        }
+        diva_cfg->zios.brook_slide = m;
+        config_changed();
+    } else if (argc == 3 && strcmp(argv[0], "brook") == 0 && strcmp(argv[1], "swap") == 0) {
+        if (strcmp(argv[2], "on") != 0 && strcmp(argv[2], "off") != 0) {
+            printf("%s", usage);
+            return;
+        }
+        diva_cfg->zios.slide_swap = (strcmp(argv[2], "on") == 0);
         config_changed();
     } else if (argc == 2 && strcmp(argv[0], "smooth") == 0) {
         int n = (int)strtol(argv[1], NULL, 10);
@@ -750,6 +838,17 @@ static void handle_zios(int argc, char *argv[])
            (unsigned long)sld.timeouts, settle_ms(),
            (diva_cfg && diva_cfg->zios.slider_reverse) ? "on" : "off");
     printf("  Button fade: %s\n", (diva_cfg && diva_cfg->zios.button_fade) ? "on" : "off");
+    {
+        static const char *modes[] = { "off", "on", "auto" };
+        int m = diva_cfg ? diva_cfg->zios.brook_slide : 0;
+        printf("  Brook slides: %s, swap %s, now %s (USB host %s), slide dirs %d %d, outputs %02x %02x %02x\n",
+               modes[m > 2 ? 0 : m],
+               (diva_cfg && diva_cfg->zios.slide_swap) ? "on" : "off",
+               brook_forwarding() ? "forwarding" : "not forwarding",
+               tud_mounted() ? "connected" : "none",
+               slide_dir[0], slide_dir[1],
+               iob.outputs[0], iob.outputs[1], iob.outputs[2]);
+    }
     printf("  Slider glow: %s, smoothing %d, full brightness at %s",
            (diva_cfg && diva_cfg->zios.slider_glow) ? "on" : "off",
            diva_cfg ? diva_cfg->zios.glow_smooth : 0,

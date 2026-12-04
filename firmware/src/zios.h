@@ -34,6 +34,9 @@ bool zios_ir_fresh();             /* live IR frame within the last 50 ms */
 uint8_t zios_ir_value(int channel);
 uint32_t zios_ir_rate();          /* live IR frames per second */
 
+/* Slide directions (-1/0/+1, two fingers) to forward to the Brook PS4 board */
+void zios_set_slide(int dir_a, int dir_b);
+
 void zios_cli_init(); /* registers the "zios" CLI command */
 
 #endif

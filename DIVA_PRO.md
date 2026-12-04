@@ -64,8 +64,27 @@ The Pico also shows up as a USB serial port. Connect with any terminal, for exam
 | `zios analog on\|off` | **IR analog face buttons**, saved (see below) |
 | `zios glow on\|off` | **analog slider glow** (on by default): while the slider is touched, each pad's LED blends from the dim rainbow toward white as its reading rises, and any pad past the touch threshold (one that registers as touched) is solid white. The glow fades in when a touch starts and out shortly after the last pad is released, and the idle slider shows the plain rainbow. `off` restores diva_pico's plain white-on-touch |
 | `zios fade on\|off` | face-button LEDs fade with IR press depth (default on). `off` gives plain idle/pressed colours |
+| `zios brook auto\|on\|off` | send slides to the Brook PS4 board as button presses, as stock does (see below). `auto` (default) only does it while the Pico has no USB host |
+| `zios brook swap on\|off` | swap left and right slides for the Brook |
 | `zios smooth <0..9>` | glow smoothing against flicker (default 4). Each step adds about 12 ms to the fade-down and 4 ms to the fade-up; 0 turns smoothing off. Tiny readings from resting pads are ignored |
 | `zios glow auto` / `zios glow <4..255>` | reading that counts as full brightness. `auto` (default) uses each pad's strongest recent reading, never below 3× the touch threshold. A number fixes it for all pads; `zios` shows the per-pad peaks to help choose one |
+
+## PS4 through the built-in Brook board
+
+The DIVA Pro has a Brook PS4 fighting board mounted on its IO board. With the console plugged into the Brook, the Brook handles the PS4 itself, so no PS4 key file is needed. The IO board presses the Brook's buttons for you, which is why every button works there with the Pico too.
+
+The Brook can't take slider positions, so stock turns slides into button presses on the Brook: it sets bits in the IO board's poll outputs, and the IO board holds the matching Brook button. The Pico does the same:
+
+| Slide | Poll output bits |
+| --- | --- |
+| Left, one finger | `o0` bit 4 |
+| Left, two fingers | `o0` bits 4 and 5 |
+| Right, one finger | `o0` bit 7 |
+| Right, two fingers | `o0` bit 7 and `o1` bit 0 |
+
+- **Auto mode (default):** slides are only forwarded while the Pico isn't connected to a USB host. The IO board also echoes these presses back to the Pico, so forwarding them while the Pico itself is the controller would add stray presses.
+- **If slides come out reversed** on the Brook, run `zios brook swap on`.
+- **Checking it:** `zios` shows a "Brook slides" line with the current slide directions and output bytes.
 
 ## Analog infrared face buttons
 

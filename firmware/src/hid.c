@@ -203,7 +203,13 @@ static void gen_ps4_report(void)
     } else {
         hid_ps4.left_y = 0x80;
         hid_ps4.right_y = 0x80;
+#ifdef BOARD_DIVA_PRO
+        /* main.c runs gesture_process() every frame (the Brook board needs it
+         * in every mode); just take its latest result here */
+        gesture_last_axes(&hid_ps4.left_x, &hid_ps4.right_x);
+#else
         gesture_process(raw_touch, &hid_ps4.left_x, &hid_ps4.right_x);
+#endif
     }
 }
 

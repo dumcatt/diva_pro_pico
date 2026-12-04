@@ -20,6 +20,13 @@ New for the DIVA Pro:
 - **Analog buttons:** the four main buttons are read as raw IR values, with adjustable actuation and release points (`trigger`, `calibrate`). It's on by default and falls back to the board's own presses if the stream stops.
 - **Dedicated buttons pass straight through:** D-pad, L/R/ZL/ZR, −/+, Home, Capture and the stick clicks.
 - **Button lights follow press depth:** each face-button LED fades toward its colour as you press down. This can be switched off.
+<<<<<<< Updated upstream
+=======
+- **Analog slider glow:** while you touch the slider, each pad brightens with its reading, and pads past the touch threshold go solid white. Smoothing is adjustable to stop flicker.
+- **Works with the built-in Brook PS4 board:** slides are sent to it as button presses, the way stock does, so the slider works on PS4 without a key file.
+- **No LED current limit:** the DIVA Pro powers its LEDs separately, so the Pico doesn't limit them.
+- **Update without opening the case:** hold **PLUS + MINUS** while plugging in.
+>>>>>>> Stashed changes
 
 ## Documentation
 

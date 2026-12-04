@@ -42,11 +42,13 @@ static diva_cfg_t default_cfg = {
         .slider_reverse = 0,
         .settle_ms = 12,
         .ir_analog = 1,
-        .version = 4,
+        .version = 5,
         .slider_glow = 1,
         .glow_full = 0,
         .glow_smooth = 4,
         .button_fade = 1,
+        .brook_slide = 2, /* 0 off, 1 on, 2 auto (only without a USB host) */
+        .slide_swap = 0,
     },
 };
 
@@ -110,6 +112,21 @@ static void config_loaded()
     if (diva_cfg->zios.version < 4) {
         diva_cfg->zios.button_fade = 1;
         diva_cfg->zios.version = 4;
+        config_changed();
+    }
+    /* v5: slides forwarded to the Brook PS4 board, as stock does */
+    if (diva_cfg->zios.version < 5) {
+        diva_cfg->zios.brook_slide = 2;
+        diva_cfg->zios.slide_swap = 0;
+        for (int i = 0; i < (int)sizeof(diva_cfg->zios.spare); i++) {
+            diva_cfg->zios.spare[i] = 0;
+        }
+        diva_cfg->zios.version = 5;
+        config_changed();
+    }
+    if ((diva_cfg->zios.brook_slide > 2) || (diva_cfg->zios.slide_swap > 1)) {
+        diva_cfg->zios.brook_slide = 2;
+        diva_cfg->zios.slide_swap = 0;
         config_changed();
     }
     if (diva_cfg->zios.button_fade > 1) {

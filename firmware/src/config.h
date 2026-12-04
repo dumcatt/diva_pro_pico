@@ -45,6 +45,11 @@ typedef struct __attribute__((packed)) {
         uint8_t glow_full;      /* DIVA Pro: reading for full glow, 0 = auto per pad */
         uint8_t glow_smooth;    /* DIVA Pro: glow smoothing 0 (off) .. 9 (heaviest) */
         uint8_t button_fade;    /* DIVA Pro: 1 = face-button LEDs fade with IR press depth */
+        /* Appended in v5. diva_cfg is the only savedata module, so growing
+         * the struct at the end keeps older saved settings intact. */
+        uint8_t brook_slide;    /* DIVA Pro: 1 = slides sent to the Brook board as presses */
+        uint8_t slide_swap;     /* DIVA Pro: 1 = swap left/right slide directions */
+        uint8_t spare[6];
     } zios;
 } diva_cfg_t;
 

@@ -145,7 +145,15 @@ Request data is three output bytes `o0 o1 o2`. These are **mode flags for the IO
 - Setting `o1` bit 2 made the board report D-pad Up held (byte 1 bit 4).
 - Setting `o1` = `02` lit the physical **R3 lamp**, R3 then read as held (byte 1 bit 2), and real R3 presses no longer registered.
 
-The output bits appear to **switch the lamps in the small buttons**, which are capacitive; only the four main buttons are IR. A lit lamp makes the board report that button as held. Why is **[unknown]**: it may be LED interference with the touch pad, or deliberate on the board's part. **Send `00 00 00` for normal play.**
+The output bits are **virtual button presses**. The IO board holds the matching button, lights its lamp, reports it as held in its own reply, and presses it on the Brook PS4 board mounted on the IO board. **[inferred]** from the stock code below and from a working slider on PS4 with stock firmware.
+
+**Stock slide forwarding [code]** (`0x080058B8`), for the Brook, whose inputs can't take slider positions:
+- A slide tracker at `0x080047D4` follows up to 5 fingers and counts how many are moving each way.
+- Sliding left: 1 finger sets `o0` bit 4 (or bit 5 if a right slide started first); 2 or more fingers set bits 4 and 5.
+- Sliding right: 1 finger sets `o0` bit 7 (or `o1` bit 0 if a left slide started first); 2 or more fingers set both.
+- Which Brook buttons these are is **[unknown]**.
+
+**Send `00 00 00` when the Pico itself is the USB controller.** Otherwise the echoed presses show up in its report.
 
 The reply data is five input bytes, with 1 = pressed:
 
