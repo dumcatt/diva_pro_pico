@@ -24,6 +24,7 @@ The pin names on the DIVA Pro side are the stock STM32 pins at each connector, a
 | All connectors: 5 V | 5 V | 40 | **VBUS** |
 | All connectors: GND | GND | 3/8/13/… | **GND** |
 | Main-board TEST/SERVICE/COIN buttons (optional) | PB4/PB5/PB6 | 9/10/11 | GP6/GP7/GP8 (to GND when pressed) |
+<img width="512" alt="image" src="https://github.com/user-attachments/assets/81c1caa3-6123-43c6-b9d4-2efe5b4f4b13" />
 
 - **Connector B or C, either way round.** At boot the firmware works out which port has the IO board and which has the slider: the port that answers the slider's read command is the slider. The stock firmware and your connector labels disagree about which board sits on which connector, and with auto-detection it doesn't matter.
 - **Check voltages before connecting a Pico pin.** With the stock board running, measure the two RX lines (stock PA3 and PB11) against GND. An idle serial line sits high. If either reads about 5 V instead of about 3.3 V, it needs a divider (for example 1 kΩ in series, 2 kΩ to GND) or a level shifter. RP2040 pins are not 5 V tolerant. The stock chip's PB11 pin is 5 V tolerant, so the board on that connector might really drive 5 V.
