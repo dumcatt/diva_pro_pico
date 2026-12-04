@@ -11,8 +11,8 @@ The firmware is a fork of [whowechina/diva_pico](https://github.com/whowechina/d
 
 From Diva Pico:
 - **Modes:** Nintendo Switch, Steam PC, Arcade, PS4 and PS4 arcade.
-- **Slider:** reported the way the official HORI controller reports it.
-- **HID lights:** the Arcade mode supports them.
+- **Slider:** Adjustable slider sensitivity.
+- **HID lights:** divaio DLL support.
 - **Command line:** configuration over USB serial.
 
 New for the DIVA Pro:
